@@ -102,6 +102,9 @@ async function requestJson<T>(
     });
 
     if (!res.ok) {
+      if (res.status === 401) {
+        clearInMemoryCredential();
+      }
       let msg = `Request failed (${res.status})`;
       let code: string | undefined;
       try {
