@@ -18,6 +18,16 @@ def _default_embedding_backend() -> str:
     return "hash" if os.getenv("VERCEL") else "local"
 
 
+def _default_database_url() -> str:
+    for key in ("DATABASE_URL", "POSTGRES_URL", "DATABASE_URL_UNPOOLED", "POSTGRES_PRISMA_URL"):
+        val = os.getenv(key)
+        if val and val.strip():
+            return val.strip()
+    if os.getenv("VERCEL"):
+        return "sqlite+aiosqlite:////tmp/nextrole.db"
+    return "postgresql+asyncpg://nextrole:nextrole@localhost:5432/nextrole"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=(".env", "../.env"),
@@ -29,7 +39,7 @@ class Settings(BaseSettings):
     app_name: str = Field(default="NextRole")
     api_v1_prefix: str = Field(default="/api/v1")
     debug: bool = Field(default=False)
-    database_url: str = Field(default="postgresql+asyncpg://nextrole:nextrole@localhost:5432/nextrole")
+    database_url: str = Field(default_factory=_default_database_url)
     database_echo: bool = Field(default=False)
     redis_url: str = Field(default="redis://localhost:6379/0")
     llm_provider: str = Field(default="groq")

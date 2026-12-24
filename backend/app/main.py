@@ -25,10 +25,13 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     settings.local_storage_path.mkdir(parents=True, exist_ok=True)
     # Ensure pgvector extension and schema exist (idempotent checkfirst=True)
     engine = get_engine()
-    async with engine.begin() as conn:
-        if conn.dialect.name == "postgresql":
-            await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-        await conn.run_sync(Base.metadata.create_all)
+    try:
+        async with engine.begin() as conn:
+            if conn.dialect.name == "postgresql":
+                await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+            await conn.run_sync(Base.metadata.create_all)
+    except Exception as exc:
+        logger.error("database_startup_init_failed", error=str(exc))
     logger.info("nextrole_api_started", env=settings.app_env)
     yield
     await engine.dispose()
