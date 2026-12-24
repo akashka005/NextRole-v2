@@ -59,8 +59,6 @@ class WorkflowCheckpoint(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
 
 class WorkflowEvent(UUIDPrimaryKeyMixin, TimestampMixin, Base):
-    """Durable, workspace-scoped workflow event stream for SSE delivery and replay."""
-
     __tablename__ = "workflow_events"
 
     workspace_id: Mapped[uuid.UUID] = mapped_column(

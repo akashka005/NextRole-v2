@@ -12,7 +12,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nextrole} -d ${POSTGRES_DB:-nextrole}"]
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nextrole} -d ${POSTGRES_DB:-nextrole}" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -25,13 +25,13 @@ services:
     image: redis:7-alpine
     container_name: nextrole-redis
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
+    command: [ "redis-server", "--appendonly", "yes" ]
     ports:
       - "${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: [ "CMD", "redis-cli", "ping" ]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -47,7 +47,10 @@ services:
     container_name: nextrole-api
     restart: unless-stopped
     env_file:
-      - .env.example
+      - path: .env.example
+        required: false
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://nextrole:nextrole@postgres:5432/nextrole}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
@@ -63,7 +66,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')" ]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -79,9 +82,12 @@ services:
       dockerfile: Dockerfile
     container_name: nextrole-worker
     restart: unless-stopped
-    command: ["arq", "app.workers.broker.WorkerSettings"]
+    command: [ "arq", "app.workers.broker.WorkerSettings" ]
     env_file:
-      - .env.example
+      - path: .env.example
+        required: false
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://nextrole:nextrole@postgres:5432/nextrole}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
@@ -98,6 +104,22 @@ services:
       resources:
         limits:
           memory: 2G
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: nextrole-frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
 volumes:
   postgres_data:

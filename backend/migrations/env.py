@@ -10,8 +10,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.core.config import get_settings
 from app.db.base import Base
-import app.db.models  # noqa: F401  # ensure all models are registered on Base.metadata
-
+import app.db.models
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
@@ -50,7 +49,7 @@ async def run_async_migrations() -> None:
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
-    async with connectable.connect() as connection:
+    async with connectable.begin() as connection:
         await connection.run_sync(do_run_migrations)
     await connectable.dispose()
 

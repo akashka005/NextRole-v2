@@ -1,8 +1,6 @@
 from __future__ import annotations
-
 import re
 from dataclasses import dataclass, field
-
 EMAIL_PATTERN = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 PHONE_PATTERN = re.compile(r"(?<!\d)(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?)\d{3}[\s.-]?\d{4}(?!\d)")
 URL_PATTERN = re.compile(
@@ -26,10 +24,6 @@ class RedactionResult:
 
 
 def redact_direct_pii(text: str) -> RedactionResult:
-    """Redact direct contact details before sending document text to an external LLM.
-
-    Note: Redaction reduces PII exposure but is not equivalent to complete anonymization.
-    """
     counts: dict[str, int] = {"email": 0, "phone": 0, "profile_url": 0, "street_address": 0}
 
     def _sub(pattern: re.Pattern[str], placeholder: str, key: str, current: str) -> str:

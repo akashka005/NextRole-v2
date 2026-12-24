@@ -3,9 +3,11 @@ from __future__ import annotations
 import uuid
 
 from fastapi import APIRouter, Depends, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_workspace
+from app.db.models.career_tools import InterviewSession
 from app.db.models.workspace import Workspace
 from app.db.session import get_db
 from app.schemas.api import (
@@ -47,6 +49,44 @@ async def start_interview_session(
         responses=[],
         created_at=session.created_at,
     )
+
+
+@router.get(
+    "/career-projects/{project_id}/interviews",
+    response_model=list[InterviewSessionResponse],
+)
+async def list_interview_sessions(
+    project_id: uuid.UUID,
+    workspace: Workspace = Depends(get_current_workspace),
+    db: AsyncSession = Depends(get_db),
+) -> list[InterviewSessionResponse]:
+    svc = MockInterviewService(db)
+    sessions = (
+        await db.execute(
+            select(InterviewSession)
+            .where(
+                InterviewSession.career_project_id == project_id,
+                InterviewSession.workspace_id == workspace.id,
+            )
+            .order_by(InterviewSession.created_at.desc())
+        )
+    ).scalars().all()
+    results: list[InterviewSessionResponse] = []
+    for sess in sessions:
+        s, resps = await svc.get_session(workspace.id, sess.id)
+        results.append(
+            InterviewSessionResponse(
+                id=s.id,
+                career_project_id=s.career_project_id,
+                status=s.status,
+                current_question=s.current_question,
+                question_count=s.question_count,
+                performance_summary=s.performance_summary,
+                responses=[InterviewResponseItem.model_validate(r) for r in resps],
+                created_at=s.created_at,
+            )
+        )
+    return results
 
 
 @router.get("/interviews/{session_id}", response_model=InterviewSessionResponse)

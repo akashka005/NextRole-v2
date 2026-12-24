@@ -27,7 +27,6 @@ SENSITIVE_KEYS = frozenset(
 
 
 def _scrub_sensitive_data(_logger: Any, _method_name: str, event_dict: dict[str, Any]) -> dict[str, Any]:
-    """Never allow credentials, API keys, or raw resume contents into logs."""
     for key in list(event_dict.keys()):
         if any(s in key.lower() for s in SENSITIVE_KEYS):
             event_dict[key] = "[REDACTED]"

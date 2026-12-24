@@ -15,8 +15,6 @@ from app.db.models.workspace import CareerProject
 
 
 class RoadmapService:
-    """Converts missing and partial skill gaps into a prioritized, time-adjusted learning plan."""
-
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
 
@@ -38,8 +36,6 @@ class RoadmapService:
         ).scalar_one_or_none()
         if proj is None:
             raise NotFoundError("Career project not found.")
-
-        # Load missing & partial matches joined with requirements
         rows = (
             await self.db.execute(
                 select(EvidenceMatch, JobRequirement)
@@ -57,8 +53,6 @@ class RoadmapService:
                 )
             )
         ).all()
-
-        # Prioritize required missing > required partial > preferred missing > preferred partial
         def _sort_key(pair: Any) -> tuple[int, int]:
             match, req = pair
             imp_rank = 0 if req.importance == "required" else 1

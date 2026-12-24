@@ -44,7 +44,6 @@ def get_session_factory() -> async_sessionmaker[AsyncSession]:
 
 
 def reset_engine() -> None:
-    """Reset cached engine/session factory (used in tests when switching DB URLs)."""
     global _engine, _session_factory
     _engine = None
     _session_factory = None

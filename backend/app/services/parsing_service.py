@@ -57,15 +57,11 @@ class ParsedDocument:
 
 
 def detect_mime_from_signature(data: bytes, filename: str) -> str:
-    """Validate actual file signature (magic bytes) rather than trusting file extension alone."""
     if not data:
         raise DocumentParseError("Uploaded file is empty.")
-
-    # PDF magic bytes: %PDF-
     if data[:5] == b"%PDF-":
         return "application/pdf"
 
-    # DOCX is a ZIP archive containing word/document.xml
     if data[:4] == b"PK\x03\x04":
         try:
             with zipfile.ZipFile(io.BytesIO(data)) as zf:
@@ -76,7 +72,6 @@ def detect_mime_from_signature(data: bytes, filename: str) -> str:
             raise DocumentParseError("Malformed ZIP/DOCX archive.") from exc
         raise DocumentParseError("ZIP archive is not a valid DOCX document.")
 
-    # Plain text: reject binary/NUL bytes and require decodable UTF-8
     if b"\x00" in data[:4096]:
         raise DocumentParseError("Unsupported binary file format. Allowed formats: PDF, DOCX, TXT.")
 
@@ -93,7 +88,6 @@ def detect_mime_from_signature(data: bytes, filename: str) -> str:
 
 
 def validate_upload(data: bytes, filename: str, max_bytes: int) -> tuple[str, str]:
-    """Validate upload size and file signature. Returns (mime_type, extension)."""
     if len(data) > max_bytes:
         raise DocumentParseError(
             f"File exceeds maximum allowed size of {max_bytes // (1024 * 1024)} MB.",
@@ -118,7 +112,6 @@ def _match_section_heading(line: str) -> str | None:
 
 
 def _extract_segments(pages: list[tuple[int, str]]) -> tuple[str, list[ParsedSegment], list[str]]:
-    """Combine pages while preserving exact character offsets and section headings."""
     full_parts: list[str] = []
     segments: list[ParsedSegment] = []
     sections_found: list[str] = []
@@ -166,7 +159,6 @@ def build_ats_parse_report(
     mime_type: str,
     table_count: int = 0,
 ) -> dict[str, Any]:
-    """Simulate ATS extraction and report concrete parser observations."""
     issues: list[dict[str, str]] = []
     warnings: list[str] = []
 
@@ -207,7 +199,6 @@ def build_ats_parse_report(
             f"Document contains {table_count} table(s); some commercial ATS parsers flatten or scramble table cells."
         )
 
-    # Heuristic for multi-column PDF layouts (many short lines or excessive spaces between columns)
     lines = [ln for ln in full_text.splitlines() if ln.strip()]
     wide_gap_lines = sum(1 for ln in lines if "    " in ln.strip())
     if wide_gap_lines >= 5:
@@ -246,7 +237,6 @@ def build_ats_parse_report(
 
 
 def parse_document_bytes(data: bytes, mime_type: str) -> ParsedDocument:
-    """Parse PDF, DOCX, or TXT bytes into normalized text, offsets, sections, and ATS report."""
     pages: list[tuple[int, str]] = []
     table_count = 0
 
@@ -266,7 +256,6 @@ def parse_document_bytes(data: bytes, mime_type: str) -> ParsedDocument:
             pages.append((idx, text))
 
         full_text, segments, sections_found = _extract_segments(pages)
-        # Detect scanned / image-based PDFs
         if len(full_text.strip()) < 30:
             return ParsedDocument(
                 text=full_text.strip(),

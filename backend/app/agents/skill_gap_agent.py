@@ -1,7 +1,5 @@
 from __future__ import annotations
-
 from typing import Any
-
 from app.agents.base import BaseAgent
 from app.agents.schemas import SkillGapReportOutput
 from app.core.constants import MatchCategory
@@ -9,10 +7,7 @@ from app.llm.base import TokenUsage
 from app.services.matching_service import match_requirements_to_evidence
 from app.services.scoring_service import calculate_explainable_match_score
 
-
 class SkillGapAgent(BaseAgent[SkillGapReportOutput]):
-    """Deterministic + vector hybrid skill-gap analysis and explainable scoring agent."""
-
     name = "skill_gap_agent"
     output_schema = SkillGapReportOutput
 

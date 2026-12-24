@@ -54,8 +54,6 @@ def _extract_skills_from_text(text: str) -> list[str]:
 
 
 class MockLLMProvider(LLMProvider):
-    """Deterministic, evidence-grounded local provider used in tests and offline dev."""
-
     async def generate_json(
         self,
         *,

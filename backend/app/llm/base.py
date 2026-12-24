@@ -1,13 +1,9 @@
 from __future__ import annotations
-
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, TypeVar
-
 from pydantic import BaseModel
-
 T = TypeVar("T", bound=BaseModel)
-
 
 @dataclass
 class TokenUsage:
@@ -26,8 +22,6 @@ class LLMResponse:
 
 
 class LLMProvider(ABC):
-    """Provider-agnostic LLM inference interface."""
-
     @abstractmethod
     async def generate_json(
         self,

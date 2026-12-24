@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" class="dark">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NextRole</title>
+  <meta name="description"
+    content="Evidence-grounded AI career intelligence platform transforming resumes and job descriptions into verifiable skill gap analysis, tailored resumes, and interview preparation." />
+  <meta property="og:title" content="NextRole — Evidence-Grounded Career Intelligence" />
+  <meta property="og:description"
+    content="Evidence-grounded AI career intelligence platform transforming resumes and job descriptions into verifiable skill gap analysis, tailored resumes, and interview preparation." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('nextrole_theme');
+        var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+        var root = document.documentElement;
+        root.classList.remove('dark', 'light');
+        root.classList.add(theme);
+      } catch (e) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+    rel="stylesheet" />
+</head>
+
+<body
+  class="bg-white dark:bg-black text-neutral-900 dark:text-white antialiased selection:bg-[#F75001] selection:text-white">
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
+</html>

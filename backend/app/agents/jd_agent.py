@@ -1,7 +1,5 @@
 from __future__ import annotations
-
 from typing import Any
-
 from app.agents.base import BaseAgent
 from app.agents.schemas import JobAnalysisOutput
 from app.core.logging import get_logger
@@ -39,12 +37,10 @@ class JDAgent(BaseAgent[JobAnalysisOutput]):
             correlation_id=str(context.get("correlation_id", "")),
             context_hint={"jd_text": jd_text},
         )
-
-        # Normalize skill identifiers deterministically
         for req in output.requirements:
             if req.normalized_skill:
-                req.normalized_skill = normalize_skill(req.normalized_skill)
+                req.normalized_skill = normalize_skill(req.normalized_skill)[:120]
             else:
-                req.normalized_skill = normalize_skill(req.requirement_text)
+                req.normalized_skill = normalize_skill(req.requirement_text)[:120]
 
         return output, resp.model, resp.usage

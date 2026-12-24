@@ -25,7 +25,6 @@ def cosine_similarity(vec_a: list[float], vec_b: list[float]) -> float:
 
 
 def _hash_embed(text: str, dimensions: int) -> list[float]:
-    """Deterministic unit-normalized feature-hashing embedding fallback (unigrams + bigrams)."""
     vec = [0.0] * dimensions
     tokens = TOKEN_RE.findall(text.lower())
     if not tokens:
@@ -47,8 +46,6 @@ def _hash_embed(text: str, dimensions: int) -> list[float]:
 
 
 class EmbeddingService:
-    """Local Sentence Transformers wrapper with deterministic hash-embedding fallback."""
-
     def __init__(self) -> None:
         self.settings = get_settings()
         self._st_model: Any | None = None

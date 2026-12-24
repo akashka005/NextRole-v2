@@ -14,59 +14,39 @@ class Settings(BaseSettings):
         extra="ignore",
         case_sensitive=False,
     )
-
-    # Application
     app_env: str = Field(default="development")
     app_name: str = Field(default="NextRole")
     api_v1_prefix: str = Field(default="/api/v1")
     debug: bool = Field(default=False)
-
-    # Database
     database_url: str = Field(default="postgresql+asyncpg://nextrole:nextrole@localhost:5432/nextrole")
     database_echo: bool = Field(default=False)
-
-    # Redis
     redis_url: str = Field(default="redis://localhost:6379/0")
-
-    # LLM Provider
-    llm_provider: str = Field(default="groq")  # groq | mock
+    llm_provider: str = Field(default="groq")
     groq_api_key: str = Field(default="")
-    groq_model: str = Field(default="llama-3.3-70b-versatile")
-    groq_fast_model: str = Field(default="llama-3.1-8b-instant")
+    groq_model: str = Field(default="openai/gpt-oss-120b")
+    groq_fast_model: str = Field(default="openai/gpt-oss-20b")
     groq_timeout_seconds: int = Field(default=60, ge=5, le=300)
     groq_max_retries: int = Field(default=2, ge=0, le=5)
     llm_temperature: float = Field(default=0.2, ge=0.0, le=1.0)
     llm_max_tokens: int = Field(default=4096, ge=256, le=32768)
-
-    # Embeddings
-    embedding_backend: str = Field(default="local")  # local | hash
+    embedding_backend: str = Field(default="local")
     embedding_model: str = Field(default="sentence-transformers/all-MiniLM-L6-v2")
     embedding_model_revision: str = Field(default="main")
     embedding_dimensions: int = Field(default=384, ge=64, le=4096)
     embedding_device: str = Field(default="cpu")
-
-    # Storage & Uploads
     local_storage_path: Path = Field(default=Path("./data"))
     max_upload_size_mb: int = Field(default=15, ge=1, le=50)
-
-    # Security & Retention
     workspace_token_bytes: int = Field(default=32, ge=24, le=64)
     token_hash_secret: str = Field(default="nextrole-dev-secret-change-in-production")
     default_retention_days: int = Field(default=90, ge=1, le=3650)
-    rate_limit_requests_per_minute: int = Field(default=120, ge=10, le=10000)
+    rate_limit_requests_per_minute: int = Field(default=1200, ge=10, le=10000)
     cors_origins: str = Field(default="http://localhost:3000,http://localhost:5173")
-
-    # Deterministic Match Score Weights
     score_weight_skills: float = Field(default=0.40, ge=0.0, le=1.0)
     score_weight_experience: float = Field(default=0.30, ge=0.0, le=1.0)
     score_weight_projects: float = Field(default=0.20, ge=0.0, le=1.0)
     score_weight_keywords: float = Field(default=0.10, ge=0.0, le=1.0)
-
-    # Workflow
     workflow_max_stage_retries: int = Field(default=2, ge=0, le=5)
     workflow_stage_timeout_seconds: int = Field(default=90, ge=10, le=600)
-
-    # Logging
     log_level: str = Field(default="INFO")
     log_json: bool = Field(default=True)
 

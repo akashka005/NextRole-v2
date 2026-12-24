@@ -85,7 +85,8 @@ class GroqProvider(LLMProvider):
         }
 
         last_error: Exception | None = None
-        max_attempts = self.settings.groq_max_retries + 1
+        max_attempts = max(self.settings.groq_max_retries + 1, 4)
+        fallback_model = self.settings.groq_fast_model
 
         async with httpx.AsyncClient(timeout=self.settings.groq_timeout_seconds) as client:
             for attempt in range(1, max_attempts + 1):
@@ -95,7 +96,25 @@ class GroqProvider(LLMProvider):
                         headers=headers,
                         json=payload,
                     )
-                    if resp.status_code in {429, 500, 502, 503, 504}:
+                    if resp.status_code == 429:
+                        retry_after_hdr = resp.headers.get("retry-after")
+                        wait_s = min(float(retry_after_hdr), 15.0) if retry_after_hdr and retry_after_hdr.replace(".", "", 1).isdigit() else min(3.0 * attempt, 12.0)
+                        if fallback_model and payload["model"] != fallback_model:
+                            logger.warning(
+                                "groq_rate_limited_switching_to_fast_model",
+                                from_model=payload["model"],
+                                to_model=fallback_model,
+                                attempt=attempt,
+                                correlation_id=req_id,
+                            )
+                            payload["model"] = fallback_model
+                            selected_model = fallback_model
+                            wait_s = min(wait_s, 2.0)
+                        if attempt < max_attempts:
+                            await asyncio.sleep(wait_s)
+                            continue
+                        raise ProviderError("Transient Groq API status 429", status_code=502)
+                    if resp.status_code in {500, 502, 503, 504}:
                         raise ProviderError(
                             f"Transient Groq API status {resp.status_code}",
                             status_code=502,

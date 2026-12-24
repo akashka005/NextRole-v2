@@ -1,18 +1,14 @@
 from __future__ import annotations
-
 from typing import Any
-
 from sqlalchemy import JSON, TypeDecorator
 from sqlalchemy.dialects.postgresql import JSONB
-
 try:
     from pgvector.sqlalchemy import Vector as PgVector
-except ImportError:  # pragma: no cover
-    PgVector = None  # type: ignore[assignment,misc]
+except ImportError:
+    PgVector = None
 
 
 class JSONType(TypeDecorator[Any]):
-    """Uses JSONB on PostgreSQL and standard JSON on SQLite/other dialects."""
 
     impl = JSON
     cache_ok = True
@@ -24,8 +20,6 @@ class JSONType(TypeDecorator[Any]):
 
 
 class EmbeddingVector(TypeDecorator[list[float] | None]):
-    """Uses pgvector Vector(dim) on PostgreSQL and JSON float list on SQLite."""
-
     impl = JSON
     cache_ok = True
 

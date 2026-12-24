@@ -88,8 +88,6 @@ async def start_career_pack(
             workflow_status=proj.workflow_status,
             execution_mode="arq_worker",
         )
-
-    # Graceful fallback to FastAPI BackgroundTasks when Redis is not running locally
     background_tasks.add_task(_run_in_background_session, proj.id, req.force_restart)
     return CareerPackStartResponse(
         project_id=proj.id,
@@ -201,7 +199,6 @@ async def stream_career_pack_events(
     workspace: Workspace = Depends(get_current_workspace),
     db: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
-    """Workspace-authorized SSE stream with Last-Event-ID / sequence replay."""
     proj = await _get_owned_project(db, workspace.id, project_id)
     start_seq = since_seq
     if last_event_id and last_event_id.isdigit():

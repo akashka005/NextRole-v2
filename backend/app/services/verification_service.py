@@ -5,7 +5,6 @@ from dataclasses import dataclass, field
 
 from app.core.constants import ClaimVerificationState
 
-# Extracts numbers, percentages, currency, multipliers, and scale indicators
 NUMBER_TOKEN_RE = re.compile(
     r"(?:\$\s*\d+(?:[.,]\d+)?(?:\s*[kmb])?|\b\d+(?:[.,]\d+)?(?:\s*(?:%|x|ms|s|k|m|b|\+))?(?![a-z0-9]))",
     re.I,
@@ -102,14 +101,6 @@ def verify_generated_claim(
     generated_text: str,
     source_evidence_texts: list[str],
 ) -> ClaimVerificationResult:
-    """Deterministically check whether a generated resume claim is grounded in its source evidence.
-
-    Detects:
-    - Missing source evidence provenance
-    - Invented metrics, percentages, currency, or scale words absent from source
-    - Invented tools/technologies absent from source
-    - Seniority / ownership inflation (e.g. 'worked on' -> 'architected')
-    """
     if not source_evidence_texts or not any(s.strip() for s in source_evidence_texts):
         return ClaimVerificationResult(
             state=ClaimVerificationState.UNSUPPORTED,
@@ -119,10 +110,7 @@ def verify_generated_claim(
     combined_source = " ".join(source_evidence_texts)
     combined_source_lower = combined_source.lower()
     gen_lower = generated_text.lower()
-
     reasons: list[str] = []
-
-    # 1. Check invented numbers / metrics / scale words
     src_numbers = _extract_numbers(combined_source)
     gen_numbers = _extract_numbers(generated_text)
     invented_metrics = sorted(gen_numbers - src_numbers)
@@ -134,14 +122,12 @@ def verify_generated_claim(
     if invented_metrics:
         reasons.append(f"Introduces metrics/numbers not present in source evidence: {invented_metrics}")
 
-    # 2. Check invented tools/technologies
     src_tech = _extract_tech_terms(combined_source)
     gen_tech = _extract_tech_terms(generated_text)
     invented_tools = sorted(gen_tech - src_tech)
     if invented_tools:
         reasons.append(f"Introduces tools/technologies not present in source evidence: {invented_tools}")
 
-    # 3. Check seniority / ownership inflation
     inflation_flags: list[str] = []
     source_is_modest = any(m in combined_source_lower for m in MODEST_SOURCE_TERMS)
     for term in INFLATED_LEADERSHIP_TERMS:

@@ -11,8 +11,6 @@ from app.db.models.evidence import GeneratedClaim, ReviewDecision
 
 
 class ReviewService:
-    """Manages the Resume Truthfulness Ledger and user accept/edit/reject decisions."""
-
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
 
@@ -39,7 +37,6 @@ class ReviewService:
             if not user_edited_text or not user_edited_text.strip():
                 raise ValidationError("user_edited_text is required when action is 'edit'.")
             claim.user_edited_text = user_edited_text.strip()
-            # Never silently convert user edits into 'verified' — mark explicitly as user_edited
             claim.verification_state = ClaimVerificationState.USER_EDITED.value
         elif action == ReviewAction.ACCEPT:
             claim.verification_state = ClaimVerificationState.ACCEPTED.value

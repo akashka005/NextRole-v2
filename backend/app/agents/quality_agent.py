@@ -10,11 +10,6 @@ from app.services.verification_service import verify_generated_claim
 
 
 class QualityAgent(BaseAgent[QualityReportOutput]):
-    """Deterministic truthfulness & cross-output consistency auditor.
-
-    Never relies solely on the generating LLM to judge its own factual accuracy.
-    """
-
     name = "quality_agent"
     output_schema = QualityReportOutput
 

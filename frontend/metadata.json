@@ -1,0 +1,6 @@
+{
+  "name": "NextRole",
+  "description": "Evidence-grounded AI career intelligence platform that transforms resumes and job descriptions into verifiable career strategy, skill gap intelligence, tailored resumes, and interview preparation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

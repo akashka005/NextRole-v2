@@ -23,11 +23,12 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     configure_logging()
     settings = get_settings()
     settings.local_storage_path.mkdir(parents=True, exist_ok=True)
-    # Ensure schema exists when running with SQLite in dev/test; PostgreSQL uses Alembic
+    # Ensure pgvector extension and schema exist (idempotent checkfirst=True)
     engine = get_engine()
-    if settings.database_url.startswith("sqlite"):
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
+    async with engine.begin() as conn:
+        if conn.dialect.name == "postgresql":
+            await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+        await conn.run_sync(Base.metadata.create_all)
     logger.info("nextrole_api_started", env=settings.app_env)
     yield
     await engine.dispose()

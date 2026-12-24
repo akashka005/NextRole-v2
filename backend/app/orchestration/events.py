@@ -22,7 +22,6 @@ async def emit_workflow_event(
     status: str = "info",
     metadata: dict[str, Any] | None = None,
 ) -> WorkflowEvent:
-    """Persist a safe, workspace-scoped workflow event with a monotonic per-project sequence number."""
     stmt = select(func.coalesce(func.max(WorkflowEvent.sequence_num), 0)).where(
         WorkflowEvent.career_project_id == career_project_id
     )

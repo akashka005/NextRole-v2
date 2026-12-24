@@ -14,8 +14,6 @@ from app.db.models.workspace import CareerProject
 
 
 class ComparisonService:
-    """Compares multiple Career Projects (JDs) against a candidate's resume using consistent scores."""
-
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
 

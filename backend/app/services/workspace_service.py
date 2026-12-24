@@ -50,7 +50,6 @@ class WorkspaceService:
         if ws is None:
             raise AuthenticationError("Invalid or revoked workspace credential.")
 
-        # Enforce inactivity retention window
         expiry = ws.last_activity_at + timedelta(days=ws.retention_days)
         now = utcnow()
         if expiry.tzinfo is None:
@@ -82,7 +81,6 @@ class WorkspaceService:
         return {"files_deleted": files_deleted}
 
     async def purge_expired_workspaces(self) -> int:
-        """Delete workspaces whose last_activity_at exceeds their retention_days."""
         stmt = select(Workspace).where(Workspace.is_deleted.is_(False))
         workspaces = (await self.db.execute(stmt)).scalars().all()
         now = utcnow()

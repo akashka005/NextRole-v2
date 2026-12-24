@@ -7,7 +7,6 @@ from typing import Any
 from app.core.constants import MatchCategory
 from app.embeddings.model import cosine_similarity
 
-# Canonical skill normalization table
 SKILL_SYNONYMS: dict[str, str] = {
     "py": "python",
     "python3": "python",
@@ -53,7 +52,6 @@ SKILL_SYNONYMS: dict[str, str] = {
     "bullmq": "background workers",
 }
 
-# Equivalence families: possessing one provides equivalent-level evidence for another in the same family
 EQUIVALENCE_FAMILIES: list[set[str]] = [
     {"postgresql", "mysql", "mariadb", "sql"},
     {"fastapi", "flask", "django", "starlette"},
@@ -109,10 +107,6 @@ def match_requirements_to_evidence(
     requirements: list[Any],
     evidence_items: list[Any],
 ) -> list[MatchCandidateResult]:
-    """Deterministic + vector hybrid matching of job requirements against atomic resume evidence.
-
-    Separates direct, equivalent, partial, missing, and uncertain matches without double-counting.
-    """
     results: list[MatchCandidateResult] = []
 
     for req in requirements:
@@ -126,7 +120,6 @@ def match_requirements_to_evidence(
         best_conf = 0.0
         best_explanation = f"No supporting resume evidence found for '{req.requirement_text}'."
 
-        # Priority rank for match categories
         rank = {
             MatchCategory.DIRECT: 4,
             MatchCategory.EQUIVALENT: 3,
@@ -142,14 +135,11 @@ def match_requirements_to_evidence(
 
             sim = cosine_similarity(req_emb, ev_emb) if (req_emb and ev_emb) else 0.0
             overlap = len(req_tokens & ev_tokens) / max(1, len(req_tokens))
-
-            # 1. Direct lexical match on normalized skill or exact phrase
             direct_hit = False
             if req_skill and len(req_skill) >= 2:
                 if re.search(rf"(?<![a-z0-9]){re.escape(req_skill)}(?![a-z0-9])", ev_text_lower):
                     direct_hit = True
                 else:
-                    # Check if any synonym of req_skill appears directly in evidence text
                     for alias, canonical in SKILL_SYNONYMS.items():
                         if canonical == req_skill and re.search(
                             rf"(?<![a-z0-9]){re.escape(alias)}(?![a-z0-9])", ev_text_lower
@@ -166,7 +156,6 @@ def match_requirements_to_evidence(
                 conf = round(min(0.99, max(0.85, sim)), 3)
                 explanation = f"Direct match: resume evidence in '{ev.section}' explicitly supports '{req_skill}'."
             else:
-                # 2. Check equivalence family match
                 equiv_hit = None
                 for family in EQUIVALENCE_FAMILIES:
                     if req_skill in family:

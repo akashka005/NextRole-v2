@@ -64,9 +64,7 @@ def extract_atomic_evidence_from_segments(
         start_offset = int(seg.get("start_offset", 0))
         end_offset = int(seg.get("end_offset", start_offset + len(raw_text)))
 
-        # For skills sections with comma/pipe-separated lists, split into atomic skill items
         if section == "skills" and ("," in raw_text or "|" in raw_text):
-            # Strip optional "Languages:" prefix
             prefix_split = raw_text.split(":", 1)
             body = prefix_split[1] if len(prefix_split) == 2 else raw_text
             body_offset = start_offset + (raw_text.find(body) if body in raw_text else 0)

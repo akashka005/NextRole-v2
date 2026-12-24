@@ -1,10 +1,8 @@
 from __future__ import annotations
-
 import asyncio
 import hashlib
 import uuid
 from typing import Any
-
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -54,8 +52,6 @@ logger = get_logger(__name__)
 
 
 class CareerPackOrchestrator:
-    """Deterministic Python async state machine for the NextRole Career Pack pipeline."""
-
     def __init__(
         self,
         db: AsyncSession,
@@ -239,7 +235,6 @@ class CareerPackOrchestrator:
         correlation_id = str(project.id)
 
         try:
-            # --- Stage 1: DOCUMENT_VALIDATION & DOCUMENT_PARSING ---
             await self._set_project_state(project, WorkflowState.DOCUMENT_VALIDATION, "DOCUMENT_VALIDATION")
             if not project.resume_document_id:
                 raise WorkflowError("Career project has no attached resume document.")
@@ -275,7 +270,6 @@ class CareerPackOrchestrator:
 
             input_hash = hashlib.sha256(f"{resume_doc.content_hash}:{jd_text}".encode()).hexdigest()
 
-            # --- Stage 2: PRIVACY_PREPROCESSING ---
             if "PRIVACY_PREPROCESSING" not in checkpoints:
                 await self._set_project_state(project, WorkflowState.PRIVACY_PREPROCESSING, "PRIVACY_PREPROCESSING")
                 redacted_jd = redact_direct_pii(jd_text).redacted_text
@@ -290,7 +284,6 @@ class CareerPackOrchestrator:
             else:
                 redacted_jd = redact_direct_pii(jd_text).redacted_text
 
-            # --- Stage 3: EVIDENCE_EXTRACTION ---
             if "EVIDENCE_EXTRACTION" not in checkpoints:
                 await self._set_project_state(project, WorkflowState.EVIDENCE_EXTRACTION, "EVIDENCE_EXTRACTION")
                 await self.db.execute(delete(Evidence).where(Evidence.career_project_id == project.id))
@@ -355,8 +348,6 @@ class CareerPackOrchestrator:
             )
             evidence_summaries = make_evidence_summary_dicts(evidence_rows)
             evidence_by_id = {str(ev.id): ev.original_text for ev in evidence_rows}
-
-            # --- Stage 4: JD_ANALYSIS ---
             if "JD_ANALYSIS" not in checkpoints:
                 await self._set_project_state(project, WorkflowState.JD_ANALYSIS, "JD_ANALYSIS")
                 jd_res = await self._run_with_retries(
@@ -373,21 +364,20 @@ class CareerPackOrchestrator:
                     model_version=jd_res.model_name,
                     prompt_version=jd_res.prompt_version,
                 )
-
-                # Persist normalized JobRequirement rows with embeddings
                 await self.db.execute(delete(JobRequirement).where(JobRequirement.career_project_id == project.id))
                 emb_svc = get_embedding_service()
                 req_texts = [r.requirement_text for r in jd_res.output.requirements]
                 req_vecs = emb_svc.embed_texts(req_texts) if req_texts else []
                 for req_item, vec in zip(jd_res.output.requirements, req_vecs, strict=True):
+                    norm_skill = (req_item.normalized_skill or "").strip()[:120] or None
                     self.db.add(
                         JobRequirement(
                             workspace_id=project.workspace_id,
                             career_project_id=project.id,
                             requirement_text=req_item.requirement_text,
-                            category=req_item.category,
-                            importance=req_item.importance,
-                            normalized_skill=req_item.normalized_skill,
+                            category=(req_item.category or "skill")[:32],
+                            importance=(req_item.importance or "required")[:32],
+                            normalized_skill=norm_skill,
                             embedding=vec,
                         )
                     )
@@ -419,7 +409,6 @@ class CareerPackOrchestrator:
                 .all()
             )
 
-            # --- Stage 5: SKILL_MATCHING ---
             if "SKILL_MATCHING" not in checkpoints:
                 await self._set_project_state(project, WorkflowState.SKILL_MATCHING, "SKILL_MATCHING")
                 sg_res = await self._run_with_retries(
@@ -448,8 +437,6 @@ class CareerPackOrchestrator:
                     model_version="deterministic-scoring-v2",
                     prompt_version="n/a",
                 )
-
-                # Persist EvidenceMatch rows
                 await self.db.execute(delete(EvidenceMatch).where(EvidenceMatch.career_project_id == project.id))
                 for m in skill_gap_payload["matches"]:
                     self.db.add(
@@ -486,7 +473,6 @@ class CareerPackOrchestrator:
                 latest_sg = await self._get_latest_output(project.id, CareerOutputType.SKILL_GAP)
                 skill_gap_payload = latest_sg.payload if latest_sg else {}
 
-            # --- Stage 6: PARALLEL GENERATION (Resume, Interview, Cover Letter) ---
             await self._set_project_state(project, WorkflowState.GENERATION, "GENERATION")
 
             gen_context = {
@@ -512,92 +498,63 @@ class CareerPackOrchestrator:
             need_resume = "RESUME_GENERATION" not in checkpoints
             need_interview = "INTERVIEW_GENERATION" not in checkpoints
             need_cover = "COVER_LETTER_GENERATION" not in checkpoints
-
-            # Execute LLM generation calls concurrently without holding DB transactions open
-            tasks: dict[str, Any] = {}
             if need_resume:
-                tasks["resume"] = ResumeAgent(self.llm).execute(gen_context)
-            if need_interview:
-                tasks["interview"] = InterviewAgent(self.llm).execute(gen_context)
-            if need_cover:
-                tasks["cover"] = CoverLetterAgent(self.llm).execute(gen_context)
+                res = await self._run_with_retries(project, "RESUME_GENERATION", ResumeAgent(self.llm), gen_context)
+                resume_payload = res.output.model_dump()
+                resume_out = await self._save_output(
+                    project=project,
+                    output_type=CareerOutputType.TAILORED_RESUME,
+                    payload=resume_payload,
+                    model_version=res.model_name,
+                    prompt_version=res.prompt_version,
+                )
+                await save_checkpoint(
+                    self.db,
+                    workspace_id=project.workspace_id,
+                    career_project_id=project.id,
+                    completed_stage="RESUME_GENERATION",
+                    input_hash=input_hash,
+                )
 
-            if tasks:
-                keys = list(tasks.keys())
-                results = await asyncio.gather(*(tasks[k] for k in keys))
-                for k, res in zip(keys, results, strict=True):
-                    if k == "resume":
-                        resume_payload = res.output.model_dump()
-                        resume_out = await self._save_output(
-                            project=project,
-                            output_type=CareerOutputType.TAILORED_RESUME,
-                            payload=resume_payload,
-                            model_version=res.model_name,
-                            prompt_version=res.prompt_version,
-                        )
-                        await self._record_agent_run(
-                            project=project,
-                            stage_name="RESUME_GENERATION",
-                            result=res,
-                            output_reference_id=resume_out.id,
-                        )
-                        await save_checkpoint(
-                            self.db,
-                            workspace_id=project.workspace_id,
-                            career_project_id=project.id,
-                            completed_stage="RESUME_GENERATION",
-                            input_hash=input_hash,
-                        )
-                    elif k == "interview":
-                        iv_payload = res.output.model_dump()
-                        iv_out = await self._save_output(
-                            project=project,
-                            output_type=CareerOutputType.INTERVIEW_PREP,
-                            payload=iv_payload,
-                            model_version=res.model_name,
-                            prompt_version=res.prompt_version,
-                        )
-                        await self._record_agent_run(
-                            project=project,
-                            stage_name="INTERVIEW_GENERATION",
-                            result=res,
-                            output_reference_id=iv_out.id,
-                        )
-                        await save_checkpoint(
-                            self.db,
-                            workspace_id=project.workspace_id,
-                            career_project_id=project.id,
-                            completed_stage="INTERVIEW_GENERATION",
-                            input_hash=input_hash,
-                        )
-                    elif k == "cover":
-                        cl_payload = res.output.model_dump()
-                        cl_out = await self._save_output(
-                            project=project,
-                            output_type=CareerOutputType.COVER_LETTER,
-                            payload=cl_payload,
-                            model_version=res.model_name,
-                            prompt_version=res.prompt_version,
-                        )
-                        await self._record_agent_run(
-                            project=project,
-                            stage_name="COVER_LETTER_GENERATION",
-                            result=res,
-                            output_reference_id=cl_out.id,
-                        )
-                        await save_checkpoint(
-                            self.db,
-                            workspace_id=project.workspace_id,
-                            career_project_id=project.id,
-                            completed_stage="COVER_LETTER_GENERATION",
-                            input_hash=input_hash,
-                        )
+            if need_interview:
+                res = await self._run_with_retries(project, "INTERVIEW_GENERATION", InterviewAgent(self.llm), gen_context)
+                iv_payload = res.output.model_dump()
+                await self._save_output(
+                    project=project,
+                    output_type=CareerOutputType.INTERVIEW_PREP,
+                    payload=iv_payload,
+                    model_version=res.model_name,
+                    prompt_version=res.prompt_version,
+                )
+                await save_checkpoint(
+                    self.db,
+                    workspace_id=project.workspace_id,
+                    career_project_id=project.id,
+                    completed_stage="INTERVIEW_GENERATION",
+                    input_hash=input_hash,
+                )
+
+            if need_cover:
+                res = await self._run_with_retries(project, "COVER_LETTER_GENERATION", CoverLetterAgent(self.llm), gen_context)
+                cl_payload = res.output.model_dump()
+                await self._save_output(
+                    project=project,
+                    output_type=CareerOutputType.COVER_LETTER,
+                    payload=cl_payload,
+                    model_version=res.model_name,
+                    prompt_version=res.prompt_version,
+                )
+                await save_checkpoint(
+                    self.db,
+                    workspace_id=project.workspace_id,
+                    career_project_id=project.id,
+                    completed_stage="COVER_LETTER_GENERATION",
+                    input_hash=input_hash,
+                )
 
             latest_resume_out = await self._get_latest_output(project.id, CareerOutputType.TAILORED_RESUME)
             resume_payload = latest_resume_out.payload if latest_resume_out else {"bullets": []}
             resume_out_id = latest_resume_out.id if latest_resume_out else None
-
-            # --- Stage 7: BATTLECARD ---
             if "BATTLECARD" not in checkpoints:
                 await self._set_project_state(project, WorkflowState.BATTLECARD, "BATTLECARD")
                 bc_res = await self._run_with_retries(project, "BATTLECARD", BattlecardAgent(self.llm), gen_context)
@@ -616,7 +573,6 @@ class CareerPackOrchestrator:
                     input_hash=input_hash,
                 )
 
-            # --- Stage 8: QUALITY_CHECK (with bounded targeted regeneration) ---
             await self._set_project_state(project, WorkflowState.QUALITY_CHECK, "QUALITY_CHECK")
             quality_agent = QualityAgent(self.llm)
             max_qc_retries = self.settings.workflow_max_stage_retries
@@ -649,8 +605,6 @@ class CareerPackOrchestrator:
                 model_version=qc_res.model_name,
                 prompt_version=qc_res.prompt_version,
             )
-
-            # Persist GeneratedClaim + ClaimEvidence provenance ledger
             await self.db.execute(delete(GeneratedClaim).where(GeneratedClaim.career_project_id == project.id))
             findings_by_idx = {f.claim_index: f for f in qc_res.output.findings}
             for idx, bullet in enumerate(resume_payload.get("bullets", [])):
@@ -725,19 +679,24 @@ class CareerPackOrchestrator:
 
         except Exception as exc:
             logger.error("workflow_failed", project_id=str(project.id), error=str(exc))
-            await self._set_project_state(
-                project,
-                WorkflowState.FAILED,
-                project.current_stage,
-                error_summary=str(exc)[:1000],
-            )
-            await emit_workflow_event(
-                self.db,
-                workspace_id=project.workspace_id,
-                career_project_id=project.id,
-                event_type="workflow.failed",
-                stage=project.current_stage,
-                status="failed",
-                metadata={"error": str(exc)[:300]},
-            )
+            await self.db.rollback()
+            refreshed = (
+                await self.db.execute(select(CareerProject).where(CareerProject.id == project_id))
+            ).scalar_one_or_none()
+            if refreshed is not None:
+                await self._set_project_state(
+                    refreshed,
+                    WorkflowState.FAILED,
+                    refreshed.current_stage,
+                    error_summary=str(exc)[:1000],
+                )
+                await emit_workflow_event(
+                    self.db,
+                    workspace_id=refreshed.workspace_id,
+                    career_project_id=refreshed.id,
+                    event_type="workflow.failed",
+                    stage=refreshed.current_stage,
+                    status="failed",
+                    metadata={"error": str(exc)[:300]},
+                )
             raise

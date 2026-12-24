@@ -1,11 +1,7 @@
 from __future__ import annotations
-
 from typing import Any
 
-
 class NextRoleError(Exception):
-    """Base domain exception with safe HTTP error metadata."""
-
     status_code: int = 500
     error_code: str = "internal_error"
 

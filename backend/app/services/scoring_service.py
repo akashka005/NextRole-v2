@@ -27,10 +27,6 @@ def calculate_explainable_match_score(
     jd_keywords: list[str],
     custom_weights: dict[str, float] | None = None,
 ) -> dict[str, Any]:
-    """Deterministic, configurable, explainable alignment score.
-
-    Scores are computed strictly by application logic — never invented by an LLM.
-    """
     settings = get_settings()
     weights = dict(custom_weights) if custom_weights else dict(settings.score_weights)
     w_sum = sum(weights.values())
@@ -38,8 +34,6 @@ def calculate_explainable_match_score(
         weights = {"skills": 0.40, "experience": 0.30, "projects": 0.20, "keywords": 0.10}
     else:
         weights = {k: v / w_sum for k, v in weights.items()}
-
-    # 1. Skills alignment (weighted by required vs preferred, deduplicated by normalized_skill)
     skill_matches = [
         m for m in matches if m.get("category") in {RequirementCategory.SKILL.value, RequirementCategory.TOOL.value}
     ] or matches
@@ -58,8 +52,6 @@ def calculate_explainable_match_score(
         skill_den += imp
 
     skills_score = round((skill_num / skill_den) * 100, 1) if skill_den > 0 else 0.0
-
-    # 2. Experience relevance (proportion of matched evidence originating from experience/role/achievement)
     matched_ev_ids = {
         str(m["best_evidence_id"])
         for m in matches
@@ -85,7 +77,6 @@ def calculate_explainable_match_score(
     ]
     exp_matched_count = sum(1 for e in exp_evidence if str(e.get("id")) in matched_ev_ids)
     if exp_evidence:
-        # Blend matched-evidence density with overall requirement coverage
         req_coverage = sum(MATCH_CREDIT.get(m.get("match_category", "missing"), 0.0) for m in matches) / max(
             1, len(matches)
         )
@@ -93,8 +84,6 @@ def calculate_explainable_match_score(
         experience_score = round((0.55 * req_coverage + 0.45 * density) * 100, 1)
     else:
         experience_score = 0.0
-
-    # 3. Project relevance
     proj_evidence = [
         e
         for e in evidence_items
@@ -105,10 +94,7 @@ def calculate_explainable_match_score(
         proj_ratio = min(1.0, (proj_matched + 0.5) / max(1, min(len(proj_evidence), 3)))
         project_score = round(min(100.0, proj_ratio * 100), 1)
     else:
-        # If no separate Projects section, fall back partially to experience alignment
         project_score = round(experience_score * 0.7, 1)
-
-    # 4. Keyword alignment (presence of normalized JD keywords in resume evidence — deduplicated, not frequency-gamed)
     full_ev_text = " ".join(e.get("original_text", "") for e in evidence_items).lower()
     unique_kw = list(dict.fromkeys(k.strip().lower() for k in jd_keywords if k.strip()))
     if unique_kw:

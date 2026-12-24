@@ -1,13 +1,10 @@
 from __future__ import annotations
-
 import asyncio
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Generic, TypeVar
-
 from pydantic import BaseModel
-
 from app.core.config import get_settings
 from app.core.exceptions import WorkflowError
 from app.llm.base import LLMProvider, TokenUsage
@@ -30,8 +27,6 @@ class AgentExecutionResult(Generic[OutputT]):
 
 
 class BaseAgent(ABC, Generic[OutputT]):
-    """Explicit agent contract: bounded timeout, strict Pydantic output, usage & trace metadata."""
-
     name: str = "base_agent"
     version: str = "2.0.0"
     prompt_version: str = PROMPT_VERSION

@@ -59,8 +59,6 @@ def _render_pdf(title: str, summary: str, grouped_bullets: dict[str, list[str]])
 
 
 class ExportService:
-    """Generates DOCX and PDF exports from approved/verified outputs only."""
-
     def __init__(self, db: AsyncSession, storage: LocalStorage | None = None) -> None:
         self.db = db
         self.storage = storage or get_storage()
@@ -119,7 +117,6 @@ class ExportService:
             else {ClaimVerificationState.ACCEPTED.value, ClaimVerificationState.USER_EDITED.value}
         )
 
-        # Strictly exclude rejected and unsupported claims
         grouped: dict[str, list[str]] = {}
         included_ids: list[str] = []
         for claim in claims:

@@ -1,8 +1,6 @@
 from __future__ import annotations
-
 import json
 from typing import Any
-
 from app.agents.base import BaseAgent
 from app.agents.schemas import (
     BattlecardOutput,

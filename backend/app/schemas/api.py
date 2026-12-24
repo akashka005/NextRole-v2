@@ -1,11 +1,8 @@
 from __future__ import annotations
-
 import uuid
 from datetime import date, datetime
 from typing import Any
-
 from pydantic import BaseModel, ConfigDict, Field
-
 from app.core.constants import (
     ApplicationStatus,
     ExportFormat,
@@ -13,16 +10,12 @@ from app.core.constants import (
     RoadmapTaskStatus,
 )
 
-
 class ORMModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-
-# --- Workspaces ---
 class WorkspaceCreateRequest(BaseModel):
     label: str | None = Field(default=None, max_length=120)
     retention_days: int | None = Field(default=None, ge=1, le=3650)
-
 
 class WorkspaceResponse(ORMModel):
     id: uuid.UUID
@@ -30,6 +23,10 @@ class WorkspaceResponse(ORMModel):
     retention_days: int
     last_activity_at: datetime
     created_at: datetime
+    project_count: int = 0
+    application_count: int = 0
+    document_count: int = 0
+    storage_bytes: int = 0
 
 
 class WorkspaceCreateResponse(WorkspaceResponse):
@@ -41,7 +38,6 @@ class WorkspaceRetentionUpdate(BaseModel):
     retention_days: int = Field(ge=1, le=3650)
 
 
-# --- Documents ---
 class DocumentResponse(ORMModel):
     id: uuid.UUID
     workspace_id: uuid.UUID
@@ -53,6 +49,7 @@ class DocumentResponse(ORMModel):
     parsing_status: str
     parser_version: str
     page_count: int
+    extracted_text: str | None = None
     ats_report: dict[str, Any] | None = None
     error_message: str | None = None
     created_at: datetime
@@ -65,8 +62,6 @@ class DocumentStatusResponse(BaseModel):
     error_message: str | None = None
     ats_report: dict[str, Any] | None = None
 
-
-# --- Career Projects ---
 class CareerProjectCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     resume_document_id: uuid.UUID | None = None
@@ -96,12 +91,9 @@ class CareerProjectResponse(ORMModel):
     created_at: datetime
     updated_at: datetime
 
-
-# --- Career Pack ---
 class CareerPackStartRequest(BaseModel):
     force_restart: bool = False
-    run_sync: bool = False  # Allows deterministic synchronous execution in local/dev/test when desired
-
+    run_sync: bool = False
 
 class CareerPackStartResponse(BaseModel):
     project_id: uuid.UUID
@@ -124,8 +116,6 @@ class CareerPackOutputsResponse(BaseModel):
     workflow_status: str
     outputs: dict[str, Any]
 
-
-# --- Evidence & Claims & Reviews ---
 class EvidenceResponse(ORMModel):
     id: uuid.UUID
     source_document_id: uuid.UUID
@@ -177,8 +167,6 @@ class ReviewDecisionResponse(ORMModel):
     notes: str | None
     created_at: datetime
 
-
-# --- Mock Interviews ---
 class InterviewStartRequest(BaseModel):
     focus: str = Field(default="mixed", max_length=64)
     max_questions: int = Field(default=5, ge=1, le=20)
@@ -186,7 +174,6 @@ class InterviewStartRequest(BaseModel):
 
 class InterviewResponseSubmit(BaseModel):
     user_response: str = Field(min_length=1, max_length=10000)
-
 
 class InterviewResponseItem(ORMModel):
     id: uuid.UUID
@@ -197,7 +184,6 @@ class InterviewResponseItem(ORMModel):
     evaluation_dimensions: dict[str, Any]
     follow_up_question: str | None
     created_at: datetime
-
 
 class InterviewSessionResponse(ORMModel):
     id: uuid.UUID
@@ -210,7 +196,6 @@ class InterviewSessionResponse(ORMModel):
     created_at: datetime
 
 
-# --- Roadmaps ---
 class RoadmapCreateRequest(BaseModel):
     target_date: date | None = None
     available_hours_per_week: int = Field(default=8, ge=1, le=80)
@@ -244,8 +229,6 @@ class RoadmapResponse(ORMModel):
     tasks: list[RoadmapTaskResponse] = Field(default_factory=list)
     created_at: datetime
 
-
-# --- Applications ---
 class ApplicationCreate(BaseModel):
     career_project_id: uuid.UUID | None = None
     company: str = Field(min_length=1, max_length=200)
@@ -277,11 +260,8 @@ class ApplicationResponse(ORMModel):
     created_at: datetime
     updated_at: datetime
 
-
-# --- Comparisons ---
 class ComparisonCreateRequest(BaseModel):
     career_project_ids: list[uuid.UUID] = Field(min_length=2, max_length=20)
-
 
 class ComparisonResponse(ORMModel):
     id: uuid.UUID
@@ -292,8 +272,6 @@ class ComparisonResponse(ORMModel):
     summary: str | None
     created_at: datetime
 
-
-# --- Exports ---
 class ExportCreateRequest(BaseModel):
     export_format: ExportFormat = ExportFormat.DOCX
     include_verified_unreviewed: bool = True

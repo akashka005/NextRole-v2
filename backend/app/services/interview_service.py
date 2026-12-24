@@ -18,8 +18,6 @@ from app.llm.prompts.registry import MOCK_INTERVIEW_EVAL_SYSTEM
 
 
 class MockInterviewService:
-    """Interactive one-question-at-a-time mock interview coach."""
-
     def __init__(self, db: AsyncSession, llm: LLMProvider | None = None) -> None:
         self.db = db
         self.llm = llm or get_llm_provider()
@@ -43,7 +41,6 @@ class MockInterviewService:
         if proj is None:
             raise NotFoundError("Career project not found.")
 
-        # Pull opening question from generated InterviewPrep if available
         prep_out = (
             await self.db.execute(
                 select(CareerOutput)
