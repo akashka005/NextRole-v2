@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import uuid
 from collections.abc import AsyncGenerator
 
@@ -71,7 +72,7 @@ async def start_career_pack(
         metadata={"force_restart": req.force_restart},
     )
 
-    if req.run_sync:
+    if req.run_sync or os.getenv("VERCEL"):
         proj = await CareerPackOrchestrator(db).run(proj.id, force_restart=req.force_restart)
         return CareerPackStartResponse(
             project_id=proj.id,

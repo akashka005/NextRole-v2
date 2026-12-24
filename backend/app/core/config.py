@@ -1,10 +1,21 @@
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _default_storage_path() -> Path:
+    if os.getenv("VERCEL"):
+        return Path("/tmp/nextrole_data")  # noqa: S108
+    return Path("./data")
+
+
+def _default_embedding_backend() -> str:
+    return "hash" if os.getenv("VERCEL") else "local"
 
 
 class Settings(BaseSettings):
@@ -29,12 +40,12 @@ class Settings(BaseSettings):
     groq_max_retries: int = Field(default=2, ge=0, le=5)
     llm_temperature: float = Field(default=0.2, ge=0.0, le=1.0)
     llm_max_tokens: int = Field(default=4096, ge=256, le=32768)
-    embedding_backend: str = Field(default="local")
+    embedding_backend: str = Field(default_factory=_default_embedding_backend)
     embedding_model: str = Field(default="sentence-transformers/all-MiniLM-L6-v2")
     embedding_model_revision: str = Field(default="main")
     embedding_dimensions: int = Field(default=384, ge=64, le=4096)
     embedding_device: str = Field(default="cpu")
-    local_storage_path: Path = Field(default=Path("./data"))
+    local_storage_path: Path = Field(default_factory=_default_storage_path)
     max_upload_size_mb: int = Field(default=15, ge=1, le=50)
     workspace_token_bytes: int = Field(default=32, ge=24, le=64)
     token_hash_secret: str = Field(default="nextrole-dev-secret-change-in-production")
